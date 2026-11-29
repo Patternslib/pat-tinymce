@@ -1,5 +1,6 @@
-import Base from "@patternslib/patternslib/src/core/base";
+import { BasePattern } from "@patternslib/patternslib/src/core/basepattern";
 import Parser from "@patternslib/patternslib/src/core/parser";
+import registry from "@patternslib/patternslib/src/core/registry";
 
 const plugin_map = {
     advlist: { deps: ["lists"] },
@@ -46,14 +47,16 @@ parser.addArgument("content-css", false);
 parser.addArgument("license-key", "gpl");
 parser.add_argument("plugins", Object.keys(plugin_map), Object.keys(plugin_map), true);
 
-export default Base.extend({
-    name: "tinymce",
-    trigger: ".pat-tinymce",
-    plugins: {},
+class Pattern extends BasePattern {
+    static name = "tinymce";
+    static trigger = ".pat-tinymce";
+    static parser = parser;
+
+    plugins = {};
+    tinyel = null;
+    tinymce = null;
 
     async init() {
-        this.options = parser.parse(this.el, this.options);
-
         const TinyMCE = (await import("tinymce")).default;
 
         // UI, design, skin
@@ -127,7 +130,7 @@ export default Base.extend({
                 this.el.value = this.tinyel.innerHTML;
             });
         }
-    },
+    }
 
     destroy() {
         if (this.tinymce) {
@@ -141,5 +144,10 @@ export default Base.extend({
             this.tinymce.destroy();
             this.tinymce = null;
         }
-    },
-});
+        super.destroy();
+    }
+}
+
+registry.register(Pattern);
+export default Pattern;
+export { Pattern };

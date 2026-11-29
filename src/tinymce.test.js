@@ -1,4 +1,5 @@
-import pattern from "./tinymce";
+import Pattern from "./tinymce";
+import events from "@patternslib/patternslib/src/core/events";
 import utils from "@patternslib/patternslib/src/core/utils";
 
 // jsdom does not implement CSS.escape, which TinyMCE uses for schema selectors.
@@ -29,8 +30,12 @@ describe("pat-tinymce", () => {
                 data-pat-tinymce="inline: false">${text_1}</textarea>
         `;
 
-        pattern.init(document.querySelector(".pat-tinymce"));
-        await utils.timeout(1);
+        new Pattern(document.querySelector(".pat-tinymce"));
+        // In iframe mode, the TinyMCE initialization does not finish in jsdom.
+        // Wait for the editor DOM instead of the pattern initialization.
+        while (!document.querySelector("iframe")) {
+            await utils.timeout(10);
+        }
 
         // Textarea is hidden
         expect(
@@ -54,8 +59,8 @@ describe("pat-tinymce", () => {
                 data-pat-tinymce="inline: true;">${text_1}</textarea>
         `;
 
-        pattern.init(document.querySelector(".pat-tinymce"));
-        await utils.timeout(1);
+        const instance = new Pattern(document.querySelector(".pat-tinymce"));
+        await events.await_pattern_init(instance);
 
         const textarea = document.querySelector("textarea");
         const tiny_el = document.querySelector("div[contenteditable]");
@@ -84,10 +89,14 @@ describe("pat-tinymce", () => {
                 data-pat-tinymce="inline: true;">${text_3}</textarea>
         `;
 
-        pattern.init(document.querySelectorAll(".pat-tinymce")[0]);
-        await utils.timeout(1);
-        pattern.init(document.querySelectorAll(".pat-tinymce")[1]);
-        await utils.timeout(1);
+        const instance_1 = new Pattern(document.querySelectorAll(".pat-tinymce")[0]);
+        await events.await_pattern_init(instance_1);
+        const instance_2 = new Pattern(document.querySelectorAll(".pat-tinymce")[1]);
+        await events.await_pattern_init(instance_2);
+
+        // The instances do not share state.
+        expect(instance_1.tinymce).not.toBe(instance_2.tinymce);
+        expect(instance_1.plugins).not.toBe(instance_2.plugins);
 
         const textarea_1 = document.querySelectorAll("textarea.pat-tinymce")[0];
         const tiny_el_1 = document.querySelectorAll("div[contenteditable]")[0];
@@ -107,5 +116,47 @@ describe("pat-tinymce", () => {
 
         expect(textarea_1.value).toBe(text_1 + text_2);
         expect(textarea_2.value).toBe(text_3 + text_4);
+    });
+
+    it("Restores the textarea in inline mode on destroy", async () => {
+        const text_1 = "<h1>first</h1>";
+        const text_2 = "<h2>second</h2>";
+
+        document.body.innerHTML = `
+            <textarea
+                class="pat-tinymce"
+                data-pat-tinymce="inline: true;">${text_1}</textarea>
+        `;
+
+        const textarea = document.querySelector("textarea");
+        const instance = new Pattern(textarea);
+        await events.await_pattern_init(instance);
+
+        const editor = instance.tinymce;
+        const tiny_el = document.querySelector("div[contenteditable]");
+        expect(textarea.hasAttribute("hidden")).toBe(true);
+
+        // Changes which were not yet synced are saved back on destroy.
+        tiny_el.innerHTML += text_2;
+
+        instance.destroy();
+
+        expect(instance.tinymce).toBe(null);
+        expect(editor.removed).toBe(true);
+        expect(tiny_el.isConnected).toBe(false);
+        expect(textarea.hasAttribute("hidden")).toBe(false);
+        expect(textarea.value).toBe(text_1 + text_2);
+        expect(textarea["pattern-tinymce"]).toBeUndefined();
+    });
+
+    it("Can be destroyed before the editor was initialized", async () => {
+        document.body.innerHTML = `<div class="pat-tinymce"></div>`;
+        const el = document.querySelector(".pat-tinymce");
+        const instance = new Pattern(el);
+        instance.destroy();
+        expect(instance.tinymce).toBe(null);
+        await events.await_pattern_init(instance);
+        instance.destroy();
+        expect(el["pattern-tinymce"]).toBeUndefined();
     });
 });
