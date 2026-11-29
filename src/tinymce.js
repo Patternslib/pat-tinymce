@@ -76,18 +76,6 @@ class Pattern extends BasePattern {
             content_css_cors = true;
         }
 
-        this.tinyel = this.el;
-        if (
-            this.options.inline &&
-            ["textarea", "input"].includes(this.el.nodeName.toLowerCase())
-        ) {
-            this.tinyel = document.createElement("div");
-            this.tinyel.setAttribute("contenteditable", "");
-            this.tinyel.innerHTML = this.el.value;
-            this.el.parentNode.insertBefore(this.tinyel, this.el);
-            this.el.setAttribute("hidden", "");
-        }
-
         // load plugins
         for (const plugin of this.options.plugins) {
             this.plugins[plugin] = await import(`tinymce/plugins/${plugin}`);
@@ -106,6 +94,23 @@ class Pattern extends BasePattern {
             }
         }
 
+        if (this.destroyed) {
+            // Destroyed while loading. Don't create the editor.
+            return;
+        }
+
+        this.tinyel = this.el;
+        if (
+            this.options.inline &&
+            ["textarea", "input"].includes(this.el.nodeName.toLowerCase())
+        ) {
+            this.tinyel = document.createElement("div");
+            this.tinyel.setAttribute("contenteditable", "");
+            this.tinyel.innerHTML = this.el.value;
+            this.el.parentNode.insertBefore(this.tinyel, this.el);
+            this.el.setAttribute("hidden", "");
+        }
+
         const config = {
             target: this.tinyel,
             license_key: this.options.licenseKey,
@@ -120,6 +125,12 @@ class Pattern extends BasePattern {
         // apparently it's returning the editor wrapped in a list
         this.tinymce = this.tinymce[0];
 
+        if (this.destroyed) {
+            // Destroyed while the editor was initializing.
+            this.destroy_editor();
+            return;
+        }
+
         if (this.tinyel !== this.el) {
             // Update <textarea> or <input>, if one of these were the
             // initializing elements.
@@ -132,18 +143,23 @@ class Pattern extends BasePattern {
         }
     }
 
-    destroy() {
-        if (this.tinymce) {
-            if (this.tinyel !== this.el) {
-                // destroy also inline editable
-                // save back first.
-                this.el.value = this.tinyel.innerHTML;
-                this.tinyel.remove();
-                this.el.removeAttribute("hidden");
-            }
-            this.tinymce.destroy();
-            this.tinymce = null;
+    destroy_editor() {
+        if (!this.tinymce) {
+            return;
         }
+        if (this.tinyel !== this.el) {
+            // destroy also inline editable
+            // save back first.
+            this.el.value = this.tinyel.innerHTML;
+            this.tinyel.remove();
+            this.el.removeAttribute("hidden");
+        }
+        this.tinymce.destroy();
+        this.tinymce = null;
+    }
+
+    destroy() {
+        this.destroy_editor();
         super.destroy();
     }
 }

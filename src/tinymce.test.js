@@ -12,6 +12,14 @@ window.CSS = {
         ),
 };
 
+// Resolves when the pattern was initialized or not initialized. Patternslib
+// 9.12 does not initialize patterns which were destroyed before init.
+const init_done = (el) =>
+    Promise.race([
+        events.await_event(el, "init.tinymce.patterns"),
+        events.await_event(el, "not-init.tinymce.patterns"),
+    ]);
+
 describe("pat-tinymce", () => {
     afterEach(() => {
         window.tinymce?.remove();
@@ -152,11 +160,55 @@ describe("pat-tinymce", () => {
     it("Can be destroyed before the editor was initialized", async () => {
         document.body.innerHTML = `<div class="pat-tinymce"></div>`;
         const el = document.querySelector(".pat-tinymce");
+        const done = init_done(el);
         const instance = new Pattern(el);
         instance.destroy();
         expect(instance.tinymce).toBe(null);
-        await events.await_pattern_init(instance);
+        await done;
         instance.destroy();
         expect(el["pattern-tinymce"]).toBeUndefined();
+    });
+
+    it("Does not create the editor when destroyed while loading", async () => {
+        document.body.innerHTML = `
+            <textarea class="pat-tinymce" data-pat-tinymce="inline: true;">text</textarea>
+        `;
+        const textarea = document.querySelector("textarea");
+        const done = init_done(textarea);
+        const instance = new Pattern(textarea);
+        // Emulate a destroy while the dependencies are loading. BasePattern
+        // sets this flag in destroy() since Patternslib 9.12.
+        instance.destroyed = true;
+        await done;
+
+        expect(instance.tinymce).toBeFalsy();
+        expect(document.querySelector("div[contenteditable]")).toBe(null);
+        expect(textarea.hasAttribute("hidden")).toBe(false);
+    });
+
+    it("Destroys the editor when destroyed while the editor was initializing", async () => {
+        const TinyMCE = (await import("tinymce")).default;
+        const original_init = TinyMCE.init.bind(TinyMCE);
+        let instance;
+        const spy = jest.spyOn(TinyMCE, "init").mockImplementation(async (config) => {
+            const editors = await original_init(config);
+            // Emulate a destroy while the editor was initializing.
+            instance.destroyed = true;
+            return editors;
+        });
+
+        document.body.innerHTML = `
+            <textarea class="pat-tinymce" data-pat-tinymce="inline: true;">text</textarea>
+        `;
+        const textarea = document.querySelector("textarea");
+        instance = new Pattern(textarea);
+        await events.await_pattern_init(instance);
+
+        expect(spy).toHaveBeenCalled();
+        expect(instance.tinymce).toBe(null);
+        expect(window.tinymce.get().length).toBe(0);
+        expect(document.querySelector("div[contenteditable]")).toBe(null);
+        expect(textarea.hasAttribute("hidden")).toBe(false);
+        spy.mockRestore();
     });
 });
