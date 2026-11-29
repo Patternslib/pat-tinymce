@@ -1,5 +1,6 @@
-import Base from "@patternslib/patternslib/src/core/base";
+import { BasePattern } from "@patternslib/patternslib/src/core/basepattern";
 import Parser from "@patternslib/patternslib/src/core/parser";
+import registry from "@patternslib/patternslib/src/core/registry";
 
 const plugin_map = {
     advlist: { deps: ["lists"] },
@@ -46,14 +47,16 @@ parser.addArgument("content-css", false);
 parser.addArgument("license-key", "gpl");
 parser.add_argument("plugins", Object.keys(plugin_map), Object.keys(plugin_map), true);
 
-export default Base.extend({
-    name: "tinymce",
-    trigger: ".pat-tinymce",
-    plugins: {},
+class Pattern extends BasePattern {
+    static name = "tinymce";
+    static trigger = ".pat-tinymce";
+    static parser = parser;
+
+    plugins = {};
+    tinyel = null;
+    tinymce = null;
 
     async init() {
-        this.options = parser.parse(this.el, this.options);
-
         const TinyMCE = (await import("tinymce")).default;
 
         // UI, design, skin
@@ -71,18 +74,6 @@ export default Base.extend({
             // Webpack bundling makes it unavailable otherwise.
             this.options.contentCss = `https://cdnjs.cloudflare.com/ajax/libs/tinymce/${TinyMCE.majorVersion}.${TinyMCE.minorVersion}/skins/content/default/content.min.css`;
             content_css_cors = true;
-        }
-
-        this.tinyel = this.el;
-        if (
-            this.options.inline &&
-            ["textarea", "input"].includes(this.el.nodeName.toLowerCase())
-        ) {
-            this.tinyel = document.createElement("div");
-            this.tinyel.setAttribute("contenteditable", "");
-            this.tinyel.innerHTML = this.el.value;
-            this.el.parentNode.insertBefore(this.tinyel, this.el);
-            this.el.setAttribute("hidden", "");
         }
 
         // load plugins
@@ -103,6 +94,23 @@ export default Base.extend({
             }
         }
 
+        if (this.destroyed) {
+            // Destroyed while loading. Don't create the editor.
+            return;
+        }
+
+        this.tinyel = this.el;
+        if (
+            this.options.inline &&
+            ["textarea", "input"].includes(this.el.nodeName.toLowerCase())
+        ) {
+            this.tinyel = document.createElement("div");
+            this.tinyel.setAttribute("contenteditable", "");
+            this.tinyel.innerHTML = this.el.value;
+            this.el.parentNode.insertBefore(this.tinyel, this.el);
+            this.el.setAttribute("hidden", "");
+        }
+
         const config = {
             target: this.tinyel,
             license_key: this.options.licenseKey,
@@ -117,6 +125,12 @@ export default Base.extend({
         // apparently it's returning the editor wrapped in a list
         this.tinymce = this.tinymce[0];
 
+        if (this.destroyed) {
+            // Destroyed while the editor was initializing.
+            this.destroy_editor();
+            return;
+        }
+
         if (this.tinyel !== this.el) {
             // Update <textarea> or <input>, if one of these were the
             // initializing elements.
@@ -127,19 +141,29 @@ export default Base.extend({
                 this.el.value = this.tinyel.innerHTML;
             });
         }
-    },
+    }
+
+    destroy_editor() {
+        if (!this.tinymce) {
+            return;
+        }
+        if (this.tinyel !== this.el) {
+            // destroy also inline editable
+            // save back first.
+            this.el.value = this.tinyel.innerHTML;
+            this.tinyel.remove();
+            this.el.removeAttribute("hidden");
+        }
+        this.tinymce.destroy();
+        this.tinymce = null;
+    }
 
     destroy() {
-        if (this.tinymce) {
-            if (this.tinyel !== this.el) {
-                // destroy also inline editable
-                // save back first.
-                this.el.value = this.tinyel.innerHTML;
-                this.tinyel.remove();
-                this.el.removeAttribute("hidden");
-            }
-            this.tinymce.destroy();
-            this.tinymce = null;
-        }
-    },
-});
+        this.destroy_editor();
+        super.destroy();
+    }
+}
+
+registry.register(Pattern);
+export default Pattern;
+export { Pattern };
