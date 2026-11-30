@@ -1,5 +1,53 @@
 # Changelog
 
+## [5.0.0](https://github.com/Patternslib/pat-tinymce/compare/4.0.0...5.0.0) (2026-11-30)
+
+### Breaking Changes
+
+- **pat-tinymce:** Migrate to a class based pattern. ([641fe52](https://github.com/Patternslib/pat-tinymce/commit/641fe528befcbd4ad41351f1d8f3f77abef8ba45))
+
+    pat-tinymce is now based on BasePattern:
+
+    - The existing destroy method now also calls the BasePattern destroy and
+      removes the pattern instance from the element.
+
+    - The `plugins` attribute is now per pattern instance. Before, it was shared
+      between all instances via the prototype.
+
+    Breaking change for JavaScript users: the default export is now the pattern
+    class. The jQuery plugin and the static `init($el)` method are gone.
+
+    Ref: Patternslib ADR 0009
+
+    Assisted-by: Claude Opus 5.5
+
+### Bug Fixes
+
+- **pat-tinymce:** Do not create the editor when destroyed during initialization. ([8a8d08b](https://github.com/Patternslib/pat-tinymce/commit/8a8d08bfecf475795bdd226854807b9160342deb))
+
+    When the pattern was destroyed while TinyMCE and its plugins were loading,
+    the editor was created anyway afterwards and was never removed. Now the
+    initialization stops when the pattern was destroyed while loading, and an
+    editor which finished initializing after a destroy is removed again,
+    restoring the textarea in inline mode.
+
+    The inline editable element is now created after the plugins are loaded, so
+    that nothing needs to be cleaned up when the pattern is destroyed while
+    loading.
+
+    This relies on the `destroyed` flag of BasePattern, which is set by
+    `destroy()` since @patternslib/patternslib 9.12.0. With older versions the
+    pattern behaves as before.
+
+    Assisted-by: Claude Opus 5.5
+
+### Maintenance
+
+- @patternslib/dev upgrade - ignore stats.json and stats.html. ([2c36217](https://github.com/Patternslib/pat-tinymce/commit/2c36217ab593df78c431f6e5fdbba10d2fa307d1))
+- @patternslib/dev upgrade - remove build:stats script in favor of make stats.json. ([28aafe7](https://github.com/Patternslib/pat-tinymce/commit/28aafe705d4b6a875758127acad7c193cd0b4741))
+- Update dependencies. ([6b21d65](https://github.com/Patternslib/pat-tinymce/commit/6b21d653f3c3b52c5c588ac08d2898c7acbfd47e))
+- Update pnpm. ([dbccb35](https://github.com/Patternslib/pat-tinymce/commit/dbccb35749f16a67e84bc732a2f181328b71719e))
+
 ## [4.0.0](https://github.com/Patternslib/pat-tinymce/compare/3.0.0...4.0.0) (2026-11-09)
 
 ### Maintenance
