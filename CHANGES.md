@@ -8,18 +8,16 @@
 
     pat-tinymce is now based on BasePattern:
 
-    - The existing destroy method now also calls the BasePattern destroy and
+  - The existing destroy method now also calls the BasePattern destroy and
       removes the pattern instance from the element.
 
-    - The `plugins` attribute is now per pattern instance. Before, it was shared
+  - The `plugins` attribute is now per pattern instance. Before, it was shared
       between all instances via the prototype.
 
     Breaking change for JavaScript users: the default export is now the pattern
     class. The jQuery plugin and the static `init($el)` method are gone.
 
     Ref: Patternslib ADR 0009
-
-    Assisted-by: Claude Opus 5.5
 
 ### Bug Fixes
 
@@ -38,8 +36,6 @@
     This relies on the `destroyed` flag of BasePattern, which is set by
     `destroy()` since @patternslib/patternslib 9.12.0. With older versions the
     pattern behaves as before.
-
-    Assisted-by: Claude Opus 5.5
 
 ### Maintenance
 
@@ -63,8 +59,6 @@
 - Upgrade Code to TinyMCE 8. ([1f114bb](https://github.com/Patternslib/pat-tinymce/commit/1f114bb985b7fa1a02931b6a15ba0979a47a3454))
 
     await, remove non-available plugins, add gpl licence key.
-
-    Assisted-by: Codex <noreply@openai.com>
 
 ## [3.0.0](https://github.com/patternslib/pat-tinymce/compare/3.0.0-alpha.0...3.0.0) (2022-06-28)
 
