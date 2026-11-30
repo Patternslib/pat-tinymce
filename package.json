@@ -4,19 +4,18 @@
     "description": "A pattern for tinymce",
     "license": "MIT",
     "main": "./src/tinymce.js",
-    "packageManager": "pnpm@12.18.0",
+    "packageManager": "pnpm@12.23.0",
     "dependencies": {
         "@patternslib/patternslib": "9.11.1",
-        "tinymce": "^8.10.1"
+        "tinymce": "^8.11.0"
     },
     "devDependencies": {
-        "@patternslib/dev": "^4.4.0"
+        "@patternslib/dev": "^4.5.1"
     },
     "scripts": {
         "start": "NODE_ENV=development webpack serve --config webpack.config.js",
         "build": "NODE_ENV=production webpack --config webpack.config.js",
         "build:dev": "NODE_ENV=development webpack --config webpack.config.js",
-        "build:stats": "NODE_ENV=production webpack --config webpack.config.js --json > stats.json",
         "test": "jest"
     },
     "browserslist": {
