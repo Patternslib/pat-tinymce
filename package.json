@@ -7,10 +7,10 @@
     "packageManager": "pnpm@12.23.0",
     "dependencies": {
         "@patternslib/patternslib": "9.11.1",
-        "tinymce": "^8.10.1"
+        "tinymce": "^8.11.0"
     },
     "devDependencies": {
-        "@patternslib/dev": "^4.4.0"
+        "@patternslib/dev": "^4.5.1"
     },
     "scripts": {
         "start": "NODE_ENV=development webpack serve --config webpack.config.js",
